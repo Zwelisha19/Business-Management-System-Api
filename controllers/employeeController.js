@@ -1,5 +1,7 @@
 const Employee = require('../models/Employee');
-const asyncHandler = require('../utils/errorHandler');
+//const asyncHandler = require('../utils/errorHandler');
+
+const { asyncHandler } = require('../utils/errorHandler');
 
 // @desc    Get all employees
 // @route   GET /api/employees
@@ -9,14 +11,21 @@ exports.getEmployees = asyncHandler(async (req, res, next) => {
   res.status(200).json(employees);
 });
 
-// @desc    Create an employee
-// @route   POST /api/employees
-// @access  Private (admin, manager)
+
+
+// Create Employee
 exports.createEmployee = asyncHandler(async (req, res, next) => {
-  const { name, role, email, phone } = req.body;
+  const { name, surname, role, email, phone } = req.body;
+
+  const existingEmployee = await Employee.findOne({ email });
+  if (existingEmployee) {
+    res.status(400);
+    throw new Error('Employee with this email already exists');
+  }
 
   const employee = await Employee.create({
     name,
+    surname,
     role,
     email,
     phone
@@ -24,6 +33,7 @@ exports.createEmployee = asyncHandler(async (req, res, next) => {
 
   res.status(201).json(employee);
 });
+
 
 // @desc    Get single employee
 // @route   GET /api/employees/:id
@@ -39,15 +49,22 @@ exports.getEmployee = asyncHandler(async (req, res, next) => {
   res.status(200).json(employee);
 });
 
-// @desc    Update employee
-// @route   PUT /api/employees/:id
-// @access  Private (admin, manager)
+// Update Employee
 exports.updateEmployee = asyncHandler(async (req, res, next) => {
-  const employee = await Employee.findById(req.params.id);
+  const { email } = req.body;
 
+  const employee = await Employee.findById(req.params.id);
   if (!employee) {
     res.status(404);
     throw new Error('Employee not found');
+  }
+
+  if (email && email !== employee.email) {
+    const emailExists = await Employee.findOne({ email });
+    if (emailExists) {
+      res.status(400);
+      throw new Error('Another employee with this email already exists');
+    }
   }
 
   const updatedEmployee = await Employee.findByIdAndUpdate(req.params.id, req.body, {
@@ -57,6 +74,7 @@ exports.updateEmployee = asyncHandler(async (req, res, next) => {
 
   res.status(200).json(updatedEmployee);
 });
+
 
 // @desc    Delete employee
 // @route   DELETE /api/employees/:id
@@ -69,7 +87,7 @@ exports.deleteEmployee = asyncHandler(async (req, res, next) => {
     throw new Error('Employee not found');
   }
 
-  await employee.remove();
+  await employee.deleteOne();
   res.status(200).json({ success: true, data: {} });
 });
 
@@ -78,6 +96,14 @@ exports.deleteEmployee = asyncHandler(async (req, res, next) => {
 // @access  Private (admin, manager)
 exports.recordAttendance = asyncHandler(async (req, res, next) => {
   const { status } = req.body;
+
+  // Validate status
+  const allowedStatus = ['present', 'absent', 'late'];
+  if (!allowedStatus.includes(status)) {
+    res.status(400);
+    throw new Error(`Status must be one of: ${allowedStatus.join(', ')}`);
+  }
+
   const employee = await Employee.findById(req.params.id);
 
   if (!employee) {

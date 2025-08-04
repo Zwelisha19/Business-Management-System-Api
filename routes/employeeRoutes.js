@@ -68,9 +68,13 @@ const {
   createEmployee,
   updateEmployee,
   deleteEmployee,
-  recordAttendance
+  recordAttendance,
+  updateOwnProfile
 } = require('../controllers/employeeController');
-const { protect, role } = require('../middleware/auth');
+const { protect, role } = require('../middleware/adminAuth');
+//const { updateOwnProfile } = require('../controllers/employeeController');
+const protectEmployee = require('../middleware/protectEmployee');
+
 
 const router = express.Router();
 
@@ -118,5 +122,77 @@ router
     ],
     recordAttendance
   );
+
+
+
+
+  // ✅ Logged-in employee updates their own profile
+// router.put(
+//   '/me',
+//   role('manager', 'sales', 'warehouse'),
+//   [
+//     check('password')
+//       .optional()
+//       .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/)
+//       .withMessage(
+//         'Password must be at least 8 characters, contain uppercase, lowercase, number, and special character'
+//       ),
+//     check('name').optional().isAlpha().withMessage('Name must contain only letters'),
+//     check('surname').optional().isAlpha().withMessage('Surname must contain only letters'),
+//     check('phone').optional().matches(/^\d{10}$/).withMessage('Phone must be 10 digits')
+//   ],
+//   updateOwnProfile
+// );
+
+
+/*
+router.put(
+  '/me',
+  protectEmployee, // ✅ Ensure user is authenticated
+  [
+    check('password')
+      .optional()
+      .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/)
+      .withMessage(
+        'Password must be at least 8 characters, contain uppercase, lowercase, number, and special character'
+      ),
+    check('name').optional().isAlpha().withMessage('Name must contain only letters'),
+    check('surname').optional().isAlpha().withMessage('Surname must contain only letters'),
+    check('phone').optional().matches(/^\d{10}$/).withMessage('Phone must be 10 digits')
+  ],
+  updateOwnProfile
+);
+
+*/
+
+
+// Remove role restrictions and use only protectEmployee
+router.put(
+  '/me',
+  protectEmployee,
+  [
+    check('password')
+      .optional()
+      .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/)
+      .withMessage(
+        'Password must be at least 8 characters, contain uppercase, lowercase, number, and special character'
+      ),
+    check('name').optional().notEmpty().withMessage('Name is required'),
+    check('surname').optional().notEmpty().withMessage('Surname is required'),
+    check('phone').optional().isMobilePhone().withMessage('Valid phone number is required')
+  ],
+  updateOwnProfile
+);
+
+
+
+
+
+// Employee updates their own profile
+router.put('/me', protect, protectEmployee,updateOwnProfile);
+//router.put('/me', protectEmployee, updateOwnProfile);
+router.put('/update/:id', protectEmployee, updateEmployee);
+router.put('/update/:id', protect, role('admin'), updateEmployee);
+
 
 module.exports = router;

@@ -2,6 +2,7 @@ const Employee = require('../models/Employee');
 //const asyncHandler = require('../utils/errorHandler');
 
 const { asyncHandler } = require('../utils/errorHandler');
+const bcrypt = require('bcryptjs');
 
 // @desc    Get all employees
 // @route   GET /api/employees
@@ -15,7 +16,16 @@ exports.getEmployees = asyncHandler(async (req, res, next) => {
 
 // Create Employee
 exports.createEmployee = asyncHandler(async (req, res, next) => {
-  const { name, surname, role, email, phone } = req.body;
+  const { name, surname, role, email, phone, password } = req.body;
+
+  const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
+  if (!password || !strongPasswordRegex.test(password)) {
+    res.status(400);
+    throw new Error(
+      'Password must be at least 8 characters, include an uppercase letter, lowercase letter, number, and special character'
+    );
+  }
 
   const existingEmployee = await Employee.findOne({ email });
   if (existingEmployee) {
@@ -23,15 +33,26 @@ exports.createEmployee = asyncHandler(async (req, res, next) => {
     throw new Error('Employee with this email already exists');
   }
 
+  // Hash password
+  const salt = await bcrypt.genSalt(10);
+  const hashedPassword = await bcrypt.hash(password, salt);
+
   const employee = await Employee.create({
     name,
     surname,
     role,
     email,
-    phone
+    phone,
+    password: hashedPassword  // Save hashed password
   });
 
-  res.status(201).json(employee);
+  res.status(201).json({
+    message: 'Employee created successfully',
+    id: employee._id,
+    name: employee.name,
+    email: employee.email,
+    role: employee.role
+  });
 });
 
 
@@ -74,6 +95,57 @@ exports.updateEmployee = asyncHandler(async (req, res, next) => {
 
   res.status(200).json(updatedEmployee);
 });
+
+
+
+// @desc    Employee updates their own profile
+// @route   PUT /api/employees/me
+// @access  Private (employee)
+exports.updateOwnProfile = asyncHandler(async (req, res, next) => {
+  // Get employee ID from authenticated user (from protectEmployee middleware)
+  const employee = await Employee.findById(req.user.id);
+
+  if (!employee) {
+    res.status(404);
+    throw new Error('Employee not found');
+  }
+
+  const { name, surname, phone, password } = req.body;
+
+  // Update allowed fields
+  if (name) employee.name = name;
+  if (surname) employee.surname = surname;
+  if (phone) employee.phone = phone;
+
+  // Handle password change
+  if (password) {
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
+    if (!strongPasswordRegex.test(password)) {
+      res.status(400);
+      throw new Error(
+        'Password must be at least 8 characters and include uppercase, lowercase, number, and special character'
+      );
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    employee.password = await bcrypt.hash(password, salt);
+  }
+
+  await employee.save();
+
+  res.status(200).json({
+    message: 'Profile updated successfully',
+    employee: {
+      id: employee._id,
+      name: employee.name,
+      surname: employee.surname,
+      phone: employee.phone,
+      email: employee.email,
+      role: employee.role,
+    },
+  });
+});
+
 
 
 // @desc    Delete employee

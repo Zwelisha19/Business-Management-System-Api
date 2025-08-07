@@ -45,6 +45,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+
 const EmployeeSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -78,15 +79,11 @@ const EmployeeSchema = new mongoose.Schema({
     match: [/^\d{10}$/, 'Phone number must be exactly 10 digits']
   },
 password: {
-    type: String,
-    required: true,
-    minlength: 8,
-    select: false,
-    match: [
-      /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#\$%\^&\*])/,
-      'Password must contain at least one letter, one number and one special character'
-    ]
-  },
+  type: String,
+  required: true,
+  minlength: 8,
+  select: false
+},
   attendance: [{
     date: Date,
     status: {

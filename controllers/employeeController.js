@@ -231,7 +231,6 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
   if (phone) employee.phone = phone;
 
   if (password) {
-    // To update password, verify currentPassword first
     if (!currentPassword) {
       res.status(400);
       throw new Error('Current password is required to update password');
@@ -243,7 +242,6 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
       throw new Error('Current password is incorrect');
     }
 
-    // Validate new password strength
     const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
     if (!strongPasswordRegex.test(password)) {
       res.status(400);
@@ -252,8 +250,8 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
       );
     }
 
-    const salt = await bcrypt.genSalt(10);
-    employee.password = await bcrypt.hash(password, salt);
+    // ✅ Just assign raw password, let Mongoose hash it
+    employee.password = password;
   }
 
   await employee.save();
@@ -270,7 +268,6 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
     },
   });
 });
-
 
 // @desc    Update own password
 // @route   PUT /api/employees/me/password

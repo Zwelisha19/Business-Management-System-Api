@@ -28,37 +28,73 @@ exports.getEmployee = asyncHandler(async (req, res) => {
 exports.createEmployee = asyncHandler(async (req, res) => {
   const { name, surname, role, email, phone, password } = req.body;
 
+  // Enhanced validation with detailed error messages
+  const passwordErrors = [];
   const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-  if (!password || !strongPasswordRegex.test(password)) {
-    res.status(400);
-    throw new Error(
-      'Password must be at least 8 characters and include uppercase, lowercase, number, and special character'
-    );
+  
+  if (!password) {
+    passwordErrors.push('Password is required');
+  } else {
+    if (password.length < 8) passwordErrors.push('Must be at least 8 characters');
+    if (!/[a-z]/.test(password)) passwordErrors.push('Needs at least one lowercase letter');
+    if (!/[A-Z]/.test(password)) passwordErrors.push('Needs at least one uppercase letter');
+    if (!/[0-9]/.test(password)) passwordErrors.push('Needs at least one number');
+    if (!/[@$!%*?&]/.test(password)) passwordErrors.push('Needs at least one special character (@$!%*?&)');
   }
 
+  if (passwordErrors.length > 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Password validation failed',
+      errors: passwordErrors,
+      receivedPassword: password // For debugging only
+    });
+  }
+
+  // Check for existing employee
   const existingEmployee = await Employee.findOne({ email });
   if (existingEmployee) {
-    res.status(400);
-    throw new Error('Employee with this email already exists');
+    return res.status(400).json({
+      success: false,
+      message: 'Employee with this email already exists'
+    });
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-  const employee = await Employee.create({
-    name,
-    surname,
-    role,
-    email,
-    phone,
-    password: hashedPassword,
-  });
+  // Create employee with detailed validation
+  try {
+    
+    const employee = await Employee.create({
+      name,
+      surname,
+      role,
+      email,
+      phone,
+      password,
+    });
 
-  res.status(201).json({
-    message: 'Employee created successfully',
-    id: employee._id,
-    name: employee.name,
-    email: employee.email,
-    role: employee.role,
-  });
+    return res.status(201).json({
+      success: true,
+      message: 'Employee created successfully',
+      data: {
+        id: employee._id,
+        name: employee.name,
+        email: employee.email,
+        role: employee.role
+      }
+    });
+
+  } catch (error) {
+    // Handle Mongoose validation errors
+    if (error.name === 'ValidationError') {
+      const errors = Object.values(error.errors).map(err => err.message);
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors
+      });
+    }
+    throw error;
+  }
 });
 
 // @desc    Update an employee
